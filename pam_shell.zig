@@ -265,7 +265,7 @@ fn executeScript(
     _ = c.waitpid(pid, &status, 0);
     
     // Convert script exit code to PAM return code
-    if (c.WIFEXITED(status) != 0) {
+    if (c.WIFEXITED(status)) {
         const exit_code = c.WEXITSTATUS(status);
         ret = exitCodeToPam(exit_code);
         
@@ -279,7 +279,7 @@ fn executeScript(
             _ = c.pam_syslog(pamh, c.LOG_ERR, "Script not found or not executable: %s", script_path);
             ret = c.PAM_SYSTEM_ERR;
         }
-    } else if (c.WIFSIGNALED(status) != 0) {
+    } else if (c.WIFSIGNALED(status)) {
         const sig = c.WTERMSIG(status);
         _ = c.pam_syslog(pamh, c.LOG_ERR, "Script killed by signal %d", sig);
         ret = c.PAM_SYSTEM_ERR;
