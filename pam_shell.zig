@@ -10,8 +10,10 @@ const c = @cImport({
     // Only include what we actually need
     @cInclude("stdio.h");
     @cInclude("stdlib.h");
+    @cInclude("string.h");
     @cInclude("unistd.h");
     @cInclude("sys/wait.h");
+    @cInclude("errno.h");
     @cInclude("syslog.h");
     @cInclude("signal.h");
 });
