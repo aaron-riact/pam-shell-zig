@@ -4,24 +4,17 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    // Try the newer API first, fallback if needed
-    const lib = if (@hasDecl(@TypeOf(b.*), "addSharedLibrary"))
-        b.addSharedLibrary(.{
-            .name = "pam_shell",
-            .root_source_file = b.path("pam_shell.zig"),
-            .target = target,
-            .optimize = optimize,
-        })
-    else blk: {
-        const static_lib = b.addStaticLibrary(.{
-            .name = "pam_shell",
-            .root_source_file = b.path("pam_shell.zig"),
-            .target = target,
-            .optimize = optimize,
-        });
-        static_lib.linkage = .dynamic;
-        break :blk static_lib;
-    };
+    // Create the shared library using the newer API
+    const lib = b.addExecutable(.{
+        .name = "pam_shell",
+        .root_source_file = b.path("pam_shell.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    
+    // Convert to shared library
+    lib.linkage = .dynamic;
+    lib.kind = .lib;
 
     // Link against required libraries
     lib.linkLibC();
@@ -29,11 +22,4 @@ pub fn build(b: *std.Build) void {
 
     // Install the library
     b.installArtifact(lib);
-
-    // Create a step for building just the library
-    const lib_step = b.step("lib", "Build the PAM module library");
-    lib_step.dependOn(&lib.step);
-
-    // Default build
-    b.getInstallStep().dependOn(&lib.step);
 }
