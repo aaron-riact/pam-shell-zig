@@ -215,7 +215,7 @@ fn executeScript(
             }
             
             // Get user input
-            const input_ret = conv.*.conv.?(1, @ptrCast(&msgp), &resp, conv.*.appdata_ptr);
+            const input_ret = conv.?.conv.?(1, @ptrCast(&msgp), &resp, conv.?.appdata_ptr);
             if (input_ret == c.PAM_SUCCESS and resp != null and resp.?[0].resp != null) {
                 _ = c.fprintf(script_stdin, "%s\n", resp.?[0].resp);
                 
@@ -243,7 +243,7 @@ fn executeScript(
             
             const conv_ret = c.pam_get_item(pamh, c.PAM_CONV, @ptrCast(&conv));
             if (conv_ret == c.PAM_SUCCESS and conv != null) {
-                _ = conv.*.conv.?(1, @ptrCast(&msgp), &resp, conv.*.appdata_ptr);
+                _ = conv.?.conv.?(1, @ptrCast(&msgp), &resp, conv.?.appdata_ptr);
                 if (resp != null) {
                     if (resp.?[0].resp != null) c.free(resp.?[0].resp);
                     c.free(resp);
