@@ -4,22 +4,21 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    // Create the shared library using the newer API
-    const lib = b.addExecutable(.{
-        .name = "pam_shell",
+    // Use addModule approach which should work in 0.15.x
+    const lib = b.addModule("pam_shell", .{
         .root_source_file = b.path("pam_shell.zig"),
         .target = target,
         .optimize = optimize,
     });
+
+    // Alternative: Create using system command
+    const build_cmd = b.addSystemCommand(&[_][]const u8{
+        "zig", "build-lib", "pam_shell.zig", 
+        "-dynamic", "-lc", "-lpam", "-O", "ReleaseSmall"
+    });
     
-    // Convert to shared library
-    lib.linkage = .dynamic;
-    lib.kind = .lib;
-
-    // Link against required libraries
-    lib.linkLibC();
-    lib.linkSystemLibrary("pam");
-
-    // Install the library
-    b.installArtifact(lib);
+    const build_step = b.step("lib", "Build PAM shared library");
+    build_step.dependOn(&build_cmd.step);
+    
+    b.default_step = build_step;
 }
