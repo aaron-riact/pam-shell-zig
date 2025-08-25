@@ -3,41 +3,32 @@ const std = @import("std");
 pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
-    // Create the shared library - try different approaches for 0.15.1
-    const lib = if (@hasDecl(@TypeOf(b.*), "addSharedLibrary")) 
-        // Method 1: Try addSharedLibrary if it exists
-        b.addSharedLibrary(.{
+    // Try to create shared library using various 0.15.1 APIs
+    if (@hasDecl(@TypeOf(b.*), "addSharedLibrary")) {
+        // Method 1: addSharedLibrary (preferred)
+        const lib = b.addSharedLibrary(.{
             .name = "pam_shell",
             .root_source_file = b.path("pam_shell.zig"),
             .optimize = optimize,
-        })
-    else if (@hasDecl(@TypeOf(b.*), "addStaticLibrary"))
-        // Method 2: Try addStaticLibrary and make it dynamic
-        blk: {
-            const static_lib = b.addStaticLibrary(.{
-                .name = "pam_shell", 
-                .root_source_file = b.path("pam_shell.zig"),
-                .optimize = optimize,
-            });
-            static_lib.linkage = .dynamic;
-            break :blk static_lib;
-        }
-    else 
-        // Method 3: Use addExecutable as library
-        blk: {
-            const exe_lib = b.addExecutable(.{
-                .name = "pam_shell",
-                .root_source_file = b.path("pam_shell.zig"), 
-                .optimize = optimize,
-            });
-            exe_lib.linkage = .dynamic;
-            break :blk exe_lib;
+        });
+        lib.linkLibC();
+        lib.linkSystemLibrary("pam");
+        b.installArtifact(lib);
+    } else {
+        // Fallback: Use system command
+        const optimize_str = switch (optimize) {
+            .Debug => "",
+            .ReleaseSafe => "ReleaseSafe",
+            .ReleaseFast => "ReleaseFast", 
+            .ReleaseSmall => "ReleaseSmall",
         };
-
-    // Link libraries
-    lib.linkLibC();
-    lib.linkSystemLibrary("pam");
-
-    // Install artifact
-    b.installArtifact(lib);
+        
+        const build_args = if (optimize_str.len > 0) 
+            &[_][]const u8{ "zig", "build-lib", "pam_shell.zig", "-dynamic", "-lc", "-lpam", "-O", optimize_str }
+        else 
+            &[_][]const u8{ "zig", "build-lib", "pam_shell.zig", "-dynamic", "-lc", "-lpam" };
+            
+        const build_cmd = b.addSystemCommand(build_args);
+        b.default_step.dependOn(&build_cmd.step);
+    }
 }
