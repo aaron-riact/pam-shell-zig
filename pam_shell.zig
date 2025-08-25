@@ -7,12 +7,11 @@ const c = @cImport({
     @cInclude("security/pam_modules.h");
     @cInclude("security/pam_ext.h");
     @cInclude("security/pam_appl.h");
+    // Only include what we actually need
     @cInclude("stdio.h");
     @cInclude("stdlib.h");
-    @cInclude("string.h");
     @cInclude("unistd.h");
     @cInclude("sys/wait.h");
-    @cInclude("errno.h");
     @cInclude("syslog.h");
     @cInclude("signal.h");
 });
