@@ -130,8 +130,8 @@ fn executeScript(
         
         // Set environment variables
         _ = c.setenv("PAM_FUNCTION", pam_function, 1);
-        _ = c.setenv("PAM_USER", user orelse "", 1);
-        _ = c.setenv("PAM_SERVICE", service orelse "", 1);
+        _ = c.setenv("PAM_USER", user orelse @as([*c]const u8, ""), 1);
+        _ = c.setenv("PAM_SERVICE", service orelse @as([*c]const u8, ""), 1);
         
         // Execute script
         _ = c.execl("/bin/sh", "sh", script_path, @as(?*anyopaque, null));
@@ -156,8 +156,8 @@ fn executeScript(
     
     // Send initial data to script
     _ = c.fprintf(script_stdin, "FUNCTION=%s\n", pam_function);
-    _ = c.fprintf(script_stdin, "USER=%s\n", user orelse "");
-    _ = c.fprintf(script_stdin, "SERVICE=%s\n", service orelse "");
+    _ = c.fprintf(script_stdin, "USER=%s\n", user orelse @as([*c]const u8, ""));
+    _ = c.fprintf(script_stdin, "SERVICE=%s\n", service orelse @as([*c]const u8, ""));
     
     // Get password if needed for auth
     if (std.mem.eql(u8, std.mem.span(pam_function), "auth")) {
@@ -308,11 +308,13 @@ export fn pam_sm_authenticate(pamh: ?*c.pam_handle_t, flags: i32, argc: i32, arg
     _ = c.pam_get_item(pamh, c.PAM_SERVICE, &service);
     
     if (config.debug) {
+        const service_str = if (service != null) @as([*c]const u8, @ptrCast(service)) else @as([*c]const u8, "(unknown)");
         _ = c.pam_syslog(pamh, c.LOG_DEBUG, "Authenticating user %s for service %s", 
-                       user, @as([*c]const u8, @ptrCast(service orelse "(unknown)".ptr)));
+                       user, service_str);
     }
     
-    return executeScript(pamh, &config.script_path, "auth", user, @ptrCast(service), &config);
+    return executeScript(pamh, &config.script_path, "auth", user, 
+                        if (service != null) @as([*c]const u8, @ptrCast(service)) else null, &config);
 }
 
 // PAM account management function
@@ -330,7 +332,8 @@ export fn pam_sm_acct_mgmt(pamh: ?*c.pam_handle_t, flags: i32, argc: i32, argv: 
     _ = c.pam_get_user(pamh, &user, null);
     _ = c.pam_get_item(pamh, c.PAM_SERVICE, &service);
     
-    return executeScript(pamh, &config.script_path, "account", user, @ptrCast(service), &config);
+    return executeScript(pamh, &config.script_path, "account", user, 
+                        if (service != null) @as([*c]const u8, @ptrCast(service)) else null, &config);
 }
 
 // PAM session management functions
@@ -348,7 +351,8 @@ export fn pam_sm_open_session(pamh: ?*c.pam_handle_t, flags: i32, argc: i32, arg
     _ = c.pam_get_user(pamh, &user, null);
     _ = c.pam_get_item(pamh, c.PAM_SERVICE, &service);
     
-    return executeScript(pamh, &config.script_path, "session_open", user, @ptrCast(service), &config);
+    return executeScript(pamh, &config.script_path, "session_open", user, 
+                        if (service != null) @as([*c]const u8, @ptrCast(service)) else null, &config);
 }
 
 export fn pam_sm_close_session(pamh: ?*c.pam_handle_t, flags: i32, argc: i32, argv: [*c]const [*c]const u8) i32 {
@@ -365,7 +369,8 @@ export fn pam_sm_close_session(pamh: ?*c.pam_handle_t, flags: i32, argc: i32, ar
     _ = c.pam_get_user(pamh, &user, null);
     _ = c.pam_get_item(pamh, c.PAM_SERVICE, &service);
     
-    return executeScript(pamh, &config.script_path, "session_close", user, @ptrCast(service), &config);
+    return executeScript(pamh, &config.script_path, "session_close", user, 
+                        if (service != null) @as([*c]const u8, @ptrCast(service)) else null, &config);
 }
 
 // PAM credential setting function
@@ -386,7 +391,7 @@ export fn pam_sm_setcred(pamh: ?*c.pam_handle_t, flags: i32, argc: i32, argv: [*
     
     if (config.debug) {
         _ = c.pam_syslog(pamh, c.LOG_DEBUG, "Setting credentials for user %s, flags=%d", 
-                       user, flags);
+                       user orelse @as([*c]const u8, "(unknown)"), flags);
     }
     
     // Determine the credential operation
@@ -401,7 +406,8 @@ export fn pam_sm_setcred(pamh: ?*c.pam_handle_t, flags: i32, argc: i32, argv: [*
     else
         "cred_establish"; // Default
     
-    return executeScript(pamh, &config.script_path, cred_function, user, @ptrCast(service), &config);
+    return executeScript(pamh, &config.script_path, cred_function, user, 
+                        if (service != null) @as([*c]const u8, @ptrCast(service)) else null, &config);
 }
 
 // PAM password changing function
@@ -425,5 +431,6 @@ export fn pam_sm_chauthtok(pamh: ?*c.pam_handle_t, flags: i32, argc: i32, argv: 
     else
         "password";
     
-    return executeScript(pamh, &config.script_path, pass_function, user, @ptrCast(service), &config);
+    return executeScript(pamh, &config.script_path, pass_function, user, 
+                        if (service != null) @as([*c]const u8, @ptrCast(service)) else null, &config);
 }
