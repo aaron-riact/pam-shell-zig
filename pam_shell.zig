@@ -216,13 +216,13 @@ fn executeScript(
             
             // Get user input
             const input_ret = conv.?.conv.?(1, @ptrCast(@constCast(&msgp)), &resp, conv.?.appdata_ptr);
-            if (input_ret == c.PAM_SUCCESS and resp != null and resp.?[0].resp != null) {
-                _ = c.fprintf(script_stdin, "%s\n", resp.?[0].resp);
+            if (input_ret == c.PAM_SUCCESS and resp != null and resp.?.resp != null) {
+                _ = c.fprintf(script_stdin, "%s\n", resp.?.resp);
                 
                 // Clear and free response
-                const resp_len = std.mem.len(resp.?[0].resp);
-                @memset(resp.?[0].resp[0..resp_len], 0);
-                c.free(resp.?[0].resp);
+                const resp_len = std.mem.len(resp.?.resp);
+                @memset(resp.?.resp[0..resp_len], 0);
+                c.free(resp.?.resp);
                 c.free(resp);
             } else {
                 _ = c.fprintf(script_stdin, "\n");
@@ -245,7 +245,7 @@ fn executeScript(
             if (conv_ret == c.PAM_SUCCESS and conv != null) {
                 _ = conv.?.conv.?(1, @ptrCast(@constCast(&msgp)), &resp, conv.?.appdata_ptr);
                 if (resp != null) {
-                    if (resp.?[0].resp != null) c.free(resp.?[0].resp);
+                    if (resp.?.resp != null) c.free(resp.?.resp);
                     c.free(resp);
                 }
             }
